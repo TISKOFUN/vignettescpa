@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VignetteManager</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Unbounded:wght@400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#f0efe9;--border:#e2e0d8;--border2:#ccc9bc;
+  --text:#1a1916;--muted:#7a7870;--muted2:#a09e96;
+  --green:#1a5c2e;--green-l:#e8f5ed;
+  --red:#c4460a;--red-l:#fdf0eb;
+  --blue:#1e3a8a;--blue-l:#eff6ff;
+  --amber:#92400e;--amber-l:#fffbeb;
+  --water:#0369a1;--water-l:#e0f2fe;
+  --elec:#7c3aed;--elec-l:#f5f3ff;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'Plus Jakarta Sans',sans-serif;
+  --display:'Unbounded',sans-serif;
+  --r:8px;--sh:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.04)
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;min-height:100vh}
+
+/* LOGIN */
+#ls{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--text)}
+.lbox{background:var(--surface);border-radius:16px;padding:40px;width:380px;box-shadow:0 24px 64px rgba(0,0,0,.3)}
+.llogo{font-family:var(--display);font-size:16px;font-weight:800;color:var(--text);margin-bottom:4px}
+.lsub{font-size:11px;color:var(--muted);margin-bottom:26px;text-transform:uppercase;letter-spacing:.06em}
+.lerr{background:var(--red-l);color:var(--red);border:1px solid rgba(196,70,10,.2);border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:14px;display:none}
+.dh{margin-top:14px;padding:12px;background:var(--surface2);border-radius:6px;font-size:11px;color:var(--muted);line-height:2}
+
+/* APP */
+#app{display:none;min-height:100vh}
+#app.on{display:flex;flex-direction:column}
+.al{display:flex;flex:1}
+
+/* SIDEBAR */
+.sidebar{width:240px;min-width:240px;background:var(--text);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.sidebar::-webkit-scrollbar{width:3px}.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:10px}
+.slogo{padding:20px 18px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.slogon{font-family:var(--display);font-size:12px;font-weight:800;color:#fff;line-height:1.3}
+.slogos{font-size:10px;color:rgba(255,255,255,.3);margin-top:3px;text-transform:uppercase;letter-spacing:.08em}
+.upill{margin:10px;background:rgba(255,255,255,.07);border-radius:8px;padding:9px 11px;display:flex;align-items:center;gap:9px}
+.uav{width:28px;height:28px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.uinfo{flex:1;min-width:0}
+.uname{font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.urole{font-size:10px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.06em}
+.lout{background:none;border:none;color:rgba(255,255,255,.3);cursor:pointer;font-size:14px;padding:2px 5px;border-radius:4px;transition:color .15s}
+.lout:hover{color:rgba(255,255,255,.7)}
+.nav{padding:10px;flex:1}
+.nlbl{font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.25);padding:0 8px;margin:13px 0 5px}
+.nlbl:first-child{margin-top:0}
+.nbtn{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:6px;border:none;background:transparent;color:rgba(255,255,255,.5);font-family:var(--sans);font-size:13px;cursor:pointer;text-align:left;transition:all .15s;margin-bottom:1px}
+.nbtn:hover{background:rgba(255,255,255,.07);color:rgba(255,255,255,.85)}
+.nbtn.active{background:var(--green);color:#fff}
+.nbtn.hide{display:none}
+.nic{font-size:14px;width:17px;text-align:center;flex-shrink:0}
+.nbadge{margin-left:auto;background:rgba(255,255,255,.1);color:rgba(255,255,255,.45);font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:10px}
+.nbtn.active .nbadge{background:rgba(255,255,255,.2);color:#fff}
+/* water/elec special buttons */
+.nbtn.water{color:rgba(255,255,255,.5)}
+.nbtn.water.active,.nbtn.water:hover{background:rgba(3,105,161,.6);color:#fff}
+.nbtn.elec{color:rgba(255,255,255,.5)}
+.nbtn.elec.active,.nbtn.elec:hover{background:rgba(124,58,237,.6);color:#fff}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:11px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.pttl{font-family:var(--display);font-size:13px;font-weight:600;letter-spacing:-.01em}
+.clock-box{font-family:var(--mono);font-size:12px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 12px;text-align:right;line-height:1.4}
+.clock-time{font-size:14px;font-weight:500;color:var(--text)}
+
+/* MAIN */
+.main{flex:1;overflow-y:auto;display:flex;flex-direction:column}
+.page{display:none;padding:24px 28px 60px}
+.page.active{display:block}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
+.btn:hover{background:var(--surface2);border-color:var(--border2)}
+.btn-p{background:var(--green);border-color:var(--green);color:#fff}
+.btn-p:hover{background:#154d26}
+.btn-water{background:var(--water);border-color:var(--water);color:#fff}
+.btn-water:hover{background:#025a8e}
+.btn-elec{background:var(--elec);border-color:var(--elec);color:#fff}
+.btn-elec:hover{background:#6b31c9}
+.btn-d{background:var(--red);border-color:var(--red);color:#fff;padding:4px 8px;font-size:12px}
+.btn-d:hover{background:#a33908}
+.btn-sm{padding:6px 11px;font-size:12px}
+.btn-g{background:transparent;border-color:transparent;color:var(--muted)}
+.btn-g:hover{background:var(--surface2);border-color:var(--border)}
+
+/* KPI GRID */
+.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:22px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--sh)}
+.kval{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1;margin-bottom:4px}
+.klbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:500}
+.ksub{font-size:11px;color:var(--muted2);margin-top:2px}
+
+/* STOCK CARDS GRID (dashboard) */
+.stock-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:22px}
+.stock-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.stock-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.stock-card.water::before{background:var(--water)}
+.stock-card.elec::before{background:var(--elec)}
+.stock-card.fuel::before{background:var(--amber)}
+.stock-card.other::before{background:var(--green)}
+.sc-type{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.sc-val{font-family:var(--display);font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1;margin-bottom:2px}
+.sc-label{font-size:11px;color:var(--muted2)}
+.sc-bar{height:4px;background:var(--border);border-radius:2px;margin-top:10px;overflow:hidden}
+.sc-fill{height:100%;border-radius:2px}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.ch{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ct{font-size:13px;font-weight:600}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+
+/* TABLE */
+.dt{width:100%;border-collapse:collapse}
+.dt th{background:var(--surface2);padding:9px 13px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
+.dt td{padding:10px 13px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+.dt tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:var(--surface2)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.bg{background:var(--green-l);color:var(--green)}
+.br{background:var(--red-l);color:var(--red)}
+.bb{background:var(--blue-l);color:var(--blue)}
+.ba{background:var(--amber-l);color:var(--amber)}
+.bw{background:var(--water-l);color:var(--water)}
+.be{background:var(--elec-l);color:var(--elec)}
+.bx{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.r-admin{background:rgba(220,38,38,.1);color:#dc2626;border:1px solid rgba(220,38,38,.2);font-size:10px;padding:2px 7px;border-radius:4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.r-manager{background:rgba(30,58,138,.1);color:#1e3a8a;border:1px solid rgba(30,58,138,.2);font-size:10px;padding:2px 7px;border-radius:4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.r-agent{background:rgba(26,92,46,.1);color:var(--green);border:1px solid rgba(26,92,46,.2);font-size:10px;padding:2px 7px;border-radius:4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+
+/* SECTION HEADER */
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.st{font-family:var(--display);font-size:14px;font-weight:600}
+.sh-actions{display:flex;gap:8px}
+
+/* FILTER */
+.fbar{padding:9px 13px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;background:var(--surface2);flex-wrap:wrap}
+.fbar input,.fbar select{padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-family:var(--sans);font-size:12px;background:var(--surface);outline:none;color:var(--text)}
+.fbar input:focus,.fbar select:focus{border-color:var(--green)}
+
+/* MODAL */
+.ov{display:none;position:fixed;inset:0;background:rgba(26,25,22,.5);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.ov.open{display:flex}
+.modal{background:var(--surface);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.2);width:500px;max-width:95vw;max-height:92vh;overflow-y:auto;animation:up .2s ease}
+.modal.wide{width:580px}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.mh{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.mt{font-family:var(--display);font-size:13px;font-weight:700}
+.xb{background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:2px 6px;border-radius:4px;line-height:1}
+.xb:hover{background:var(--surface2)}
+.mb{padding:18px 20px}
+.mf{padding:13px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.fg{margin-bottom:13px}
+.fl{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.fi,.fs,.fta{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:6px;font-family:var(--sans);font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border-color .15s,box-shadow .15s}
+.fi:focus,.fs:focus,.fta:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(26,92,46,.1)}
+.fta{resize:vertical;min-height:70px}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* INFO BOX */
+.info-box{background:var(--water-l);border:1px solid rgba(3,105,161,.2);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--water);margin-bottom:14px;line-height:1.6}
+.info-box.elec{background:var(--elec-l);border-color:rgba(124,58,237,.2);color:var(--elec)}
+
+/* FRAIS PAGE */
+.frais-header{background:linear-gradient(135deg,var(--water),#0284c7);border-radius:var(--r);padding:20px 24px;margin-bottom:20px;color:#fff;display:flex;align-items:center;justify-content:space-between}
+.frais-header.elec{background:linear-gradient(135deg,var(--elec),#6d28d9)}
+.frais-title{font-family:var(--display);font-size:16px;font-weight:800;margin-bottom:4px}
+.frais-sub{font-size:12px;opacity:.75}
+.frais-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.frais-stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:var(--sh)}
+.fs-val{font-family:var(--display);font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1;margin-bottom:3px}
+.fs-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+
+/* STOCK BAR */
+.sb{height:5px;background:var(--border);border-radius:3px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle}
+.sf{height:100%;border-radius:3px}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.eic{font-size:30px;margin-bottom:8px}
+.et{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.ed{font-size:12px;color:var(--muted2)}
+
+/* TOAST */
+#toast{display:none;position:fixed;bottom:22px;right:22px;padding:11px 16px;border-radius:var(--r);font-size:13px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:999;animation:si .25s ease;max-width:300px;color:#fff}
+@keyframes si{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+#toast.ok{background:var(--green)}
+#toast.err{background:var(--red)}
+#toast.info{background:var(--blue)}
+
+.mono{font-family:var(--mono);font-size:12px}
+.tm{color:var(--muted2)}
+.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+
+@media(max-width:800px){.sidebar{display:none}.kgrid{grid-template-columns:repeat(2,1fr)}.dgrid{grid-template-columns:1fr}.stock-cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="ls">
+  <div class="lbox">
+    <div class="llogo">VignetteManager</div>
+    <div class="lsub">Système de gestion des vignettes</div>
+    <div class="lerr" id="lerr">Identifiants incorrects ou compte inactif.</div>
+    <div class="fg"><label class="fl">Identifiant</label><input class="fi" type="text" id="l-u" placeholder="admin" autocomplete="username"></div>
+    <div class="fg"><label class="fl">Mot de passe</label><input class="fi" type="password" id="l-p" placeholder="••••••••" autocomplete="current-password"></div>
+    <button class="btn btn-p" style="width:100%;justify-content:center" onclick="doLogin()">Se connecter</button>
+    <div class="dh"><strong>Comptes de démonstration</strong><br>admin / admin123 → Administrateur<br>manager / mgr123 → Gestionnaire<br>agent / agt123 → Agent</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+<div class="al">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="slogo"><div class="slogon">Vignette<br>Manager</div><div class="slogos">Gestion du stock</div></div>
+  <div class="upill">
+    <div class="uav" id="uav">A</div>
+    <div class="uinfo"><div class="uname" id="uname">—</div><div class="urole" id="urole">—</div></div>
+    <button class="lout" onclick="doLogout()" title="Déconnexion">⏻</button>
+  </div>
+  <nav class="nav">
+    <div class="nlbl">Tableau de bord</div>
+    <button class="nbtn active" data-page="dashboard" onclick="sp('dashboard',this)"><span class="nic">📊</span>Dashboard</button>
+
+    <div class="nlbl">Stock &amp; Mouvements</div>
+    <button class="nbtn" data-page="stock" onclick="sp('stock',this)"><span class="nic">📦</span>Stock &amp; Achats<span class="nbadge" id="nb-s">0</span></button>
+    <button class="nbtn" data-page="mouvements" onclick="sp('mouvements',this)"><span class="nic">🔄</span>Mouvements<span class="nbadge" id="nb-m">0</span></button>
+
+    <div class="nlbl">Frais généraux</div>
+    <button class="nbtn water" data-page="eau" onclick="sp('eau',this)"><span class="nic">💧</span>Vignettes Eau (ONEP)<span class="nbadge" id="nb-eau">0</span></button>
+    <button class="nbtn elec" data-page="elec" onclick="sp('elec',this)"><span class="nic">⚡</span>Vignettes Élec. (SNTL)<span class="nbadge" id="nb-elec">0</span></button>
+
+    <div class="nlbl">Référentiels</div>
+    <button class="nbtn" data-page="vehicules" onclick="sp('vehicules',this)"><span class="nic">🚗</span>Véhicules<span class="nbadge" id="nb-v">0</span></button>
+    <button class="nbtn" data-page="services" onclick="sp('services',this)"><span class="nic">🏢</span>Services<span class="nbadge" id="nb-sv">0</span></button>
+    <button class="nbtn" data-page="fournisseurs" onclick="sp('fournisseurs',this)"><span class="nic">🏭</span>Fournisseurs<span class="nbadge" id="nb-f">0</span></button>
+    <button class="nbtn" data-page="types" onclick="sp('types',this)"><span class="nic">🏷️</span>Types vignette<span class="nbadge" id="nb-t">0</span></button>
+
+    <div class="nlbl">Administration</div>
+    <button class="nbtn adm" data-page="utilisateurs" onclick="sp('utilisateurs',this)"><span class="nic">👥</span>Utilisateurs<span class="nbadge" id="nb-u">0</span></button>
+    <button class="nbtn" data-page="alertes" onclick="sp('alertes',this)"><span class="nic">🔔</span>Alertes stock</button>
+    <button class="nbtn adm" data-page="logs" onclick="sp('logs',this)"><span class="nic">📋</span>Journal activité</button>
+    <div class="nlbl">Cloud</div>
+    <button class="nbtn" onclick="openSupaConfig()"><span class="nic">☁</span>Config. sync cloud</button>
+    <button class="nbtn" onclick="manualSync()"><span class="nic">🔄</span>Synchroniser</button>
+  </nav>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+<div class="topbar">
+  <div class="pttl" id="pttl">Dashboard</div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn btn-sm btn-g" onclick="exportData()">⬇ Export</button>
+    <label class="btn btn-sm" style="cursor:pointer;background:var(--blue-l);border-color:rgba(30,58,138,.2);color:var(--blue)" title="Restaurer depuis un fichier JSON exporté">
+      ⬆ Import JSON<input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
+    </label>
+    <div class="clock-box">
+      <div class="clock-time" id="clock-time">--:--:--</div>
+      <div id="clock-date">--/--/----</div>
+    </div>
+    <div id="sync-pill" style="display:none;font-size:11px;padding:4px 10px;border-radius:6px;font-weight:500;font-family:var(--mono)"></div>
+  </div>
+</div>
+
+<!-- ──────────────── DASHBOARD ──────────────── -->
+<div class="page active" id="page-dashboard">
+  <div class="kgrid">
+    <div class="kpi"><div class="kval" style="color:var(--green)" id="k-total">0</div><div class="klbl">Total vignettes</div><div class="ksub" id="k-types">0 types</div></div>
+    <div class="kpi"><div class="kval" style="color:var(--water)" id="k-eau">0</div><div class="klbl">Vignettes eau</div><div class="ksub">Stock ONEP disponible</div></div>
+    <div class="kpi"><div class="kval" style="color:var(--elec)" id="k-elec">0</div><div class="klbl">Vignettes électricité</div><div class="ksub">Stock SNTL disponible</div></div>
+    <div class="kpi"><div class="kval" style="color:var(--red)" id="k-al">0</div><div class="klbl">Alertes actives</div><div class="ksub">Seuils dépassés</div></div>
+  </div>
+
+  <!-- Stock par type (une carte par type) -->
+  <div class="sh"><div class="st">Stock par type de vignette</div></div>
+  <div class="stock-cards" id="dash-stock-cards">
+    <div class="empty" style="grid-column:1/-1"><div class="eic">📦</div><div class="et">Aucun stock</div><div class="ed">Ajoutez des types de vignettes puis enregistrez des achats.</div></div>
+  </div>
+
+  <div class="dgrid">
+    <div class="card"><div class="ch"><div class="ct">Derniers mouvements</div></div>
+      <table class="dt"><thead><tr><th>Date</th><th>Type</th><th>Qté</th><th>Action</th></tr></thead><tbody id="d-mouv"></tbody></table>
+    </div>
+    <div class="card"><div class="ch"><div class="ct">Derniers paiements (Eau &amp; Élec)</div></div>
+      <table class="dt"><thead><tr><th>Date</th><th>Compteur</th><th>Montant</th><th>Type</th></tr></thead><tbody id="d-frais"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ──────────────── STOCK & ACHATS (fusionnés) ──────────────── -->
+<div class="page" id="page-stock">
+  <div class="sh">
+    <div class="st">Stock &amp; Achats</div>
+    <div class="sh-actions">
+      <button class="btn btn-p" onclick="om('m-achat')">+ Nouvel achat</button>
+    </div>
+  </div>
+
+  <!-- Récapitulatif stock en temps réel -->
+  <div class="stock-cards" id="stock-cards-live" style="margin-bottom:20px"></div>
+
+  <div class="fc">
+    <div class="ch"><div class="ct">Historique des achats</div>
+      <div style="font-size:12px;color:var(--muted)">Le stock se met à jour automatiquement à chaque achat</div>
+    </div>
+    <div class="fbar">
+      <input type="text" placeholder="Rechercher…" oninput="ft('t-achats',this.value)">
+      <select id="fa-type" onchange="ft('t-achats','','tid',this.value)"><option value="">Tous les types</option></select>
+    </div>
+    <table class="dt"><thead><tr><th>Date</th><th>Type vignette</th><th>Fournisseur</th><th>Quantité</th><th>Montant</th><th>N° Lot</th><th>Enregistré par</th><th></th></tr></thead>
+    <tbody id="t-achats"></tbody></table>
+  </div>
+</div>
+
+<!-- ──────────────── MOUVEMENTS ──────────────── -->
+<div class="page" id="page-mouvements">
+  <div class="sh"><div class="st">Mouvements de vignettes</div>
+    <button class="btn btn-p" onclick="om('m-mouv')">+ Enregistrer mouvement</button>
+  </div>
+  <div class="fc">
+    <div class="fbar">
+      <input type="text" placeholder="Rechercher…" oninput="ft('t-mouvements',this.value)">
+      <select onchange="ft('t-mouvements','','tm',this.value)"><option value="">Tous</option><option>Entrée</option><option>Sortie</option><option>Affectation</option><option>Retour</option><option>Perte</option></select>
+    </div>
+    <table class="dt"><thead><tr><th>Date</th><th>Action</th><th>Vignette</th><th>Qté</th><th>Véhicule</th><th>Service</th><th>Reliquat</th><th></th></tr></thead>
+    <tbody id="t-mouvements"></tbody></table>
+  </div>
+</div>
+
+<!-- ──────────────── EAU (ONEP) ──────────────── -->
+<div class="page" id="page-eau">
+  <div class="frais-header">
+    <div><div class="frais-title">💧 Vignettes Eau — ONEP</div><div class="frais-sub">Paiement des frais de consommation des compteurs d'eau</div></div>
+    <button class="btn" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff" onclick="om('m-frais-eau')">+ Enregistrer paiement</button>
+  </div>
+  <div class="frais-stats">
+    <div class="frais-stat"><div class="fs-val" style="color:var(--water)" id="eau-stock">0</div><div class="fs-lbl">Vignettes disponibles</div></div>
+    <div class="frais-stat"><div class="fs-val" style="color:var(--green)" id="eau-total-pay">0</div><div class="fs-lbl">Paiements enregistrés</div></div>
+    <div class="frais-stat"><div class="fs-val" style="color:var(--amber)" id="eau-total-mont">—</div><div class="fs-lbl">Montant total payé (MAD)</div></div>
+  </div>
+  <div class="fc">
+    <div class="fbar"><input type="text" placeholder="Rechercher compteur…" oninput="ft('t-eau',this.value)"></div>
+    <table class="dt"><thead><tr><th>Date</th><th>N° Compteur</th><th>Désignation</th><th>Vignettes utilisées</th><th>Montant (MAD)</th><th>Service</th><th>Enregistré par</th><th></th></tr></thead>
+    <tbody id="t-eau"></tbody></table>
+  </div>
+</div>
+
+<!-- ──────────────── ELEC (SNTL) ──────────────── -->
+<div class="page" id="page-elec">
+  <div class="frais-header elec">
+    <div><div class="frais-title">⚡ Vignettes Électricité — SNTL</div><div class="frais-sub">Paiement des frais de consommation des compteurs d'électricité</div></div>
+    <button class="btn" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff" onclick="om('m-frais-elec')">+ Enregistrer paiement</button>
+  </div>
+  <div class="frais-stats">
+    <div class="frais-stat"><div class="fs-val" style="color:var(--elec)" id="elec-stock">0</div><div class="fs-lbl">Vignettes disponibles</div></div>
+    <div class="frais-stat"><div class="fs-val" style="color:var(--green)" id="elec-total-pay">0</div><div class="fs-lbl">Paiements enregistrés</div></div>
+    <div class="frais-stat"><div class="fs-val" style="color:var(--amber)" id="elec-total-mont">—</div><div class="fs-lbl">Montant total payé (MAD)</div></div>
+  </div>
+  <div class="fc">
+    <div class="fbar"><input type="text" placeholder="Rechercher compteur…" oninput="ft('t-elec',this.value)"></div>
+    <table class="dt"><thead><tr><th>Date</th><th>N° Compteur</th><th>Désignation</th><th>Vignettes utilisées</th><th>Montant (MAD)</th><th>Service</th><th>Enregistré par</th><th></th></tr></thead>
+    <tbody id="t-elec"></tbody></table>
+  </div>
+</div>
+
+<!-- ──────────────── VÉHICULES ──────────────── -->
+<div class="page" id="page-vehicules">
+  <div class="sh"><div class="st">Parc de véhicules</div><button class="btn btn-p" onclick="om('m-veh')">+ Ajouter véhicule</button></div>
+  <div class="fc">
+    <div class="fbar"><input type="text" placeholder="Rechercher…" oninput="ft('t-veh',this.value)"></div>
+    <table class="dt"><thead><tr><th>Immatriculation</th><th>Marque</th><th>Modèle</th><th>Carburant</th><th>Service</th><th></th></tr></thead>
+    <tbody id="t-veh"></tbody></table>
+  </div>
+</div>
+
+<!-- ──────────────── SERVICES ──────────────── -->
+<div class="page" id="page-services">
+  <div class="sh"><div class="st">Services</div><button class="btn btn-p" onclick="om('m-svc')">+ Ajouter service</button></div>
+  <div class="fc"><table class="dt"><thead><tr><th>Nom</th><th>Description</th><th>Véhicules</th><th></th></tr></thead><tbody id="t-svc"></tbody></table></div>
+</div>
+
+<!-- ──────────────── FOURNISSEURS ──────────────── -->
+<div class="page" id="page-fournisseurs">
+  <div class="sh"><div class="st">Fournisseurs</div><button class="btn btn-p" onclick="om('m-four')">+ Ajouter fournisseur</button></div>
+  <div class="fc"><table class="dt"><thead><tr><th>Nom</th><th>Contact</th><th>Téléphone</th><th>Email</th><th></th></tr></thead><tbody id="t-four"></tbody></table></div>
+</div>
+
+<!-- ──────────────── TYPES ──────────────── -->
+<div class="page" id="page-types">
+  <div class="sh"><div class="st">Types de vignettes</div><button class="btn btn-p" onclick="om('m-type')">+ Ajouter type</button></div>
+  <div class="fc"><table class="dt"><thead><tr><th>Nom</th><th>Catégorie</th><th>Description</th><th>Stock actuel</th><th></th></tr></thead><tbody id="t-types"></tbody></table></div>
+</div>
+
+<!-- ──────────────── UTILISATEURS ──────────────── -->
+<div class="page" id="page-utilisateurs">
+  <div class="sh"><div class="st">Gestion des utilisateurs</div><button class="btn btn-p" onclick="om('m-user')">+ Ajouter utilisateur</button></div>
+  <div class="fc"><table class="dt"><thead><tr><th>Nom complet</th><th>Identifiant</th><th>Rôle</th><th>Statut</th><th>Dernier accès</th><th></th></tr></thead><tbody id="t-users"></tbody></table></div>
+</div>
+
+<!-- ──────────────── ALERTES ──────────────── -->
+<div class="page" id="page-alertes">
+  <div class="sh"><div class="st">Alertes de stock</div><button class="btn btn-p" onclick="om('m-alerte')">+ Configurer alerte</button></div>
+  <div class="fc"><table class="dt"><thead><tr><th>Type vignette</th><th>Seuil</th><th>Stock actuel</th><th>Statut</th><th>Déclenchée le</th><th></th></tr></thead><tbody id="t-alertes"></tbody></table></div>
+</div>
+
+<!-- ──────────────── LOGS ──────────────── -->
+<div class="page" id="page-logs">
+  <div class="sh"><div class="st">Journal d'activité</div><button class="btn btn-sm btn-g" onclick="clearLogs()">🗑 Vider</button></div>
+  <div class="fc">
+    <div class="fbar"><input type="text" placeholder="Rechercher…" oninput="ft('t-logs',this.value)"></div>
+    <table class="dt"><thead><tr><th>Date / Heure</th><th>Utilisateur</th><th>Action</th><th>Détails</th></tr></thead><tbody id="t-logs"></tbody></table>
+  </div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /layout -->
+</div><!-- /app -->
+
+<!-- ══════════════════ MODALS ══════════════════ -->
+
+<!-- Achat (= entrée en stock) -->
+<div class="ov" id="m-achat"><div class="modal">
+  <div class="mh"><div class="mt">Nouvel achat — Entrée en stock</div><button class="xb" onclick="cm('m-achat')">×</button></div>
+  <div class="mb">
+    <div class="fr"><div class="fg"><label class="fl">Date *</label><input class="fi" type="date" id="a-date"></div><div class="fg"><label class="fl">Type vignette *</label><select class="fs" id="a-type"></select></div></div>
+    <div class="fr"><div class="fg"><label class="fl">Fournisseur *</label><select class="fs" id="a-four"></select></div><div class="fg"><label class="fl">Quantité *</label><input class="fi" type="number" id="a-qte" min="1" placeholder="0"></div></div>
+    <div class="fr"><div class="fg"><label class="fl">Montant total (MAD)</label><input class="fi" type="number" id="a-mont" step="0.01" placeholder="0.00"></div><div class="fg"><label class="fl">N° Lot / Série</label><input class="fi" type="text" id="a-lot" placeholder="LOT-2024-001"></div></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-achat')">Annuler</button><button class="btn btn-p" onclick="saveAchat()">Enregistrer</button></div>
+</div></div>
+
+<!-- Mouvement -->
+<div class="ov" id="m-mouv"><div class="modal">
+  <div class="mh"><div class="mt">Enregistrer un mouvement</div><button class="xb" onclick="cm('m-mouv')">×</button></div>
+  <div class="mb">
+    <div class="fr">
+      <div class="fg"><label class="fl">Date *</label><input class="fi" type="date" id="mv-date"></div>
+      <div class="fg"><label class="fl">Type mouvement *</label><select class="fs" id="mv-tm"><option>Sortie</option><option>Affectation</option><option>Retour</option><option>Perte</option></select></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><label class="fl">Type vignette *</label><select class="fs" id="mv-type" onchange="calcMontantMouv()"></select></div>
+      <div class="fg"><label class="fl">Quantité *</label><input class="fi" type="number" id="mv-qte" min="1" placeholder="1" oninput="calcMontantMouv()"></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><label class="fl">Véhicule</label><select class="fs" id="mv-veh" onchange="autoSvcFromVeh()"></select></div>
+      <div class="fg"><label class="fl">Service</label><select class="fs" id="mv-svc"></select></div>
+    </div>
+    <div class="fg"><label class="fl">Justificatif</label><input class="fi" type="text" id="mv-just" placeholder="Référence…"></div>
+    <div class="fg">
+      <label class="fl" style="display:flex;justify-content:space-between;align-items:center">
+        Montant utilisé (MAD)
+        <span id="mv-mont-hint" style="font-size:10px;color:var(--green);font-weight:400;display:none">● calculé depuis dernier achat</span>
+      </label>
+      <input class="fi" type="number" id="mv-mont" step="0.01" placeholder="0.00">
+    </div>
+    <div id="mv-calc-detail" style="display:none;background:var(--green-l);border:1px solid rgba(26,92,46,.2);border-radius:6px;padding:8px 12px;font-size:12px;color:var(--green);margin-top:-6px"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-mouv')">Annuler</button><button class="btn btn-p" onclick="saveMouv()">Enregistrer</button></div>
+</div></div>
+
+<!-- Paiement Eau -->
+<div class="ov" id="m-frais-eau"><div class="modal wide">
+  <div class="mh"><div class="mt">💧 Paiement compteur d'eau — ONEP</div><button class="xb" onclick="cm('m-frais-eau')">×</button></div>
+  <div class="mb">
+    <div class="info-box">Les vignettes eau seront déduites automatiquement du stock lors de l'enregistrement.</div>
+    <div class="fr"><div class="fg"><label class="fl">Date du paiement *</label><input class="fi" type="date" id="pe-date"></div><div class="fg"><label class="fl">N° Compteur *</label><input class="fi" type="text" id="pe-num" placeholder="ONEP-2024-001"></div></div>
+    <div class="fg"><label class="fl">Désignation / Adresse</label><input class="fi" type="text" id="pe-des" placeholder="Bâtiment principal, Rue…"></div>
+    <div class="fr"><div class="fg"><label class="fl">Nombre de vignettes utilisées *</label><input class="fi" type="number" id="pe-qte" min="1" placeholder="1" oninput="updateStockInfo('eau',this.value)"></div><div class="fg"><label class="fl">Montant payé (MAD) *</label><input class="fi" type="number" id="pe-mont" step="0.01" placeholder="0.00"></div></div>
+    <div class="fg"><label class="fl">Service</label><select class="fs" id="pe-svc"></select></div>
+    <div id="pe-info" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-frais-eau')">Annuler</button><button class="btn btn-water" onclick="saveFrais('eau')">Enregistrer le paiement</button></div>
+</div></div>
+
+<!-- Paiement Élec -->
+<div class="ov" id="m-frais-elec"><div class="modal wide">
+  <div class="mh"><div class="mt">⚡ Paiement compteur d'électricité — SNTL</div><button class="xb" onclick="cm('m-frais-elec')">×</button></div>
+  <div class="mb">
+    <div class="info-box elec">Les vignettes électricité seront déduites automatiquement du stock lors de l'enregistrement.</div>
+    <div class="fr"><div class="fg"><label class="fl">Date du paiement *</label><input class="fi" type="date" id="el-date"></div><div class="fg"><label class="fl">N° Compteur *</label><input class="fi" type="text" id="el-num" placeholder="SNTL-2024-001"></div></div>
+    <div class="fg"><label class="fl">Désignation / Adresse</label><input class="fi" type="text" id="el-des" placeholder="Bâtiment principal, Rue…"></div>
+    <div class="fr"><div class="fg"><label class="fl">Nombre de vignettes utilisées *</label><input class="fi" type="number" id="el-qte" min="1" placeholder="1" oninput="updateStockInfo('elec',this.value)"></div><div class="fg"><label class="fl">Montant payé (MAD) *</label><input class="fi" type="number" id="el-mont" step="0.01" placeholder="0.00"></div></div>
+    <div class="fg"><label class="fl">Service</label><select class="fs" id="el-svc"></select></div>
+    <div id="el-info" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-frais-elec')">Annuler</button><button class="btn btn-elec" onclick="saveFrais('elec')">Enregistrer le paiement</button></div>
+</div></div>
+
+<!-- Véhicule -->
+<div class="ov" id="m-veh"><div class="modal">
+  <div class="mh"><div class="mt">Ajouter un véhicule</div><button class="xb" onclick="cm('m-veh')">×</button></div>
+  <div class="mb">
+    <div class="fr"><div class="fg"><label class="fl">Immatriculation *</label><input class="fi" type="text" id="v-immat" placeholder="A-12345-B"></div><div class="fg"><label class="fl">Marque</label><input class="fi" type="text" id="v-marque" placeholder="Peugeot"></div></div>
+    <div class="fr"><div class="fg"><label class="fl">Modèle</label><input class="fi" type="text" id="v-modele" placeholder="208"></div><div class="fg"><label class="fl">Carburant</label><select class="fs" id="v-carb"><option value="">--</option><option>Essence</option><option>Diesel</option><option>Hybride</option><option>Électrique</option><option>GPL</option></select></div></div>
+    <div class="fg"><label class="fl">Service affecté</label><select class="fs" id="v-svc"></select></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-veh')">Annuler</button><button class="btn btn-p" onclick="saveVeh()">Enregistrer</button></div>
+</div></div>
+
+<!-- Service -->
+<div class="ov" id="m-svc"><div class="modal">
+  <div class="mh"><div class="mt">Ajouter un service</div><button class="xb" onclick="cm('m-svc')">×</button></div>
+  <div class="mb"><div class="fg"><label class="fl">Nom du service *</label><input class="fi" type="text" id="sv-nom" placeholder="Direction Régionale…"></div><div class="fg"><label class="fl">Description</label><textarea class="fta" id="sv-desc"></textarea></div></div>
+  <div class="mf"><button class="btn" onclick="cm('m-svc')">Annuler</button><button class="btn btn-p" onclick="saveSvc()">Enregistrer</button></div>
+</div></div>
+
+<!-- Fournisseur -->
+<div class="ov" id="m-four"><div class="modal">
+  <div class="mh"><div class="mt">Ajouter un fournisseur</div><button class="xb" onclick="cm('m-four')">×</button></div>
+  <div class="mb">
+    <div class="fg"><label class="fl">Nom fournisseur *</label><input class="fi" type="text" id="f-nom" placeholder="Société XYZ"></div>
+    <div class="fr"><div class="fg"><label class="fl">Contact</label><input class="fi" type="text" id="f-cont"></div><div class="fg"><label class="fl">Téléphone</label><input class="fi" type="tel" id="f-tel" placeholder="+212…"></div></div>
+    <div class="fg"><label class="fl">Email</label><input class="fi" type="email" id="f-email"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-four')">Annuler</button><button class="btn btn-p" onclick="saveFour()">Enregistrer</button></div>
+</div></div>
+
+<!-- Type vignette -->
+<div class="ov" id="m-type"><div class="modal">
+  <div class="mh"><div class="mt">Ajouter un type de vignette</div><button class="xb" onclick="cm('m-type')">×</button></div>
+  <div class="mb">
+    <div class="fg"><label class="fl">Nom du type *</label><input class="fi" type="text" id="tp-nom" placeholder="Vignette annuelle…"></div>
+    <div class="fg"><label class="fl">Catégorie *</label>
+      <select class="fs" id="tp-cat">
+        <option value="other">Général</option>
+        <option value="water">Eau (ONEP)</option>
+        <option value="elec">Électricité (SNTL)</option>
+        <option value="fuel">Carburant</option>
+      </select>
+    </div>
+    <div class="fg"><label class="fl">Description</label><textarea class="fta" id="tp-desc"></textarea></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-type')">Annuler</button><button class="btn btn-p" onclick="saveType()">Enregistrer</button></div>
+</div></div>
+
+<!-- Utilisateur -->
+<div class="ov" id="m-user"><div class="modal">
+  <div class="mh"><div class="mt" id="um-title">Ajouter un utilisateur</div><button class="xb" onclick="cm('m-user')">×</button></div>
+  <div class="mb">
+    <input type="hidden" id="u-eid">
+    <div class="fr"><div class="fg"><label class="fl">Nom complet *</label><input class="fi" type="text" id="u-nc" placeholder="Mohamed Alami"></div><div class="fg"><label class="fl">Identifiant *</label><input class="fi" type="text" id="u-lg" placeholder="m.alami"></div></div>
+    <div class="fr"><div class="fg"><label class="fl">Mot de passe *</label><input class="fi" type="password" id="u-pw" placeholder="••••••••"></div><div class="fg"><label class="fl">Rôle *</label><select class="fs" id="u-rl"><option value="admin">Administrateur</option><option value="manager">Gestionnaire</option><option value="agent" selected>Agent</option></select></div></div>
+    <div class="fg"><label class="fl">Statut</label><select class="fs" id="u-ac"><option value="1">Actif</option><option value="0">Inactif</option></select></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-user')">Annuler</button><button class="btn btn-p" onclick="saveUser()">Enregistrer</button></div>
+</div></div>
+
+<!-- Alerte -->
+<div class="ov" id="m-alerte"><div class="modal">
+  <div class="mh"><div class="mt">Configurer une alerte</div><button class="xb" onclick="cm('m-alerte')">×</button></div>
+  <div class="mb"><div class="fg"><label class="fl">Type vignette *</label><select class="fs" id="al-type"></select></div><div class="fg"><label class="fl">Seuil minimum *</label><input class="fi" type="number" id="al-seuil" min="1" placeholder="50"></div></div>
+  <div class="mf"><button class="btn" onclick="cm('m-alerte')">Annuler</button><button class="btn btn-p" onclick="saveAlerte()">Enregistrer</button></div>
+</div></div>
+
+<!-- Supabase Config Modal -->
+<div class="ov" id="m-supa"><div class="modal" style="max-width:520px">
+  <div class="mh"><div class="mt">☁ Synchronisation cloud — Supabase</div><button class="xb" onclick="cm('m-supa')">×</button></div>
+  <div class="mb">
+    <div style="background:var(--blue-l);border:1px solid rgba(30,58,138,.15);border-radius:8px;padding:13px;font-size:12px;color:var(--blue);margin-bottom:14px;line-height:1.9">
+      <strong>Configuration en 4 étapes</strong><br>
+      1. Créez un compte gratuit sur <a href="https://supabase.com" target="_blank" style="color:var(--blue);font-weight:600">supabase.com</a><br>
+      2. Créez un nouveau projet<br>
+      3. Dans <strong>SQL Editor</strong>, exécutez :<br>
+      <code style="display:block;margin:6px 0;background:rgba(30,58,138,.1);padding:7px;border-radius:5px;font-family:var(--mono);font-size:11px">CREATE TABLE vignette_data (id TEXT PRIMARY KEY, data TEXT, updated_at TIMESTAMPTZ);</code>
+      4. Copiez l'<strong>URL</strong> et la clé <strong>anon public</strong> depuis <em>Project Settings → API</em>
+    </div>
+    <div class="fg"><label class="fl">URL du projet *</label><input class="fi" type="url" id="supa-url" placeholder="https://xxxxxxxxxxxx.supabase.co"></div>
+    <div class="fg"><label class="fl">Clé publique anon *</label><input class="fi" type="text" id="supa-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…" style="font-size:11px"></div>
+    <div id="supa-status" style="font-size:12px;min-height:18px;margin-top:4px"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="cm('m-supa')">Annuler</button><button class="btn btn-p" onclick="saveSupaConfig()">Tester &amp; Activer</button></div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════
+let DB={
+  users:[
+    {id:1,nc:'Administrateur',lg:'admin',pw:'admin123',role:'admin',actif:1,last:null},
+    {id:2,nc:'Manager Stock',lg:'manager',pw:'mgr123',role:'manager',actif:1,last:null},
+    {id:3,nc:'Agent Terrain',lg:'agent',pw:'agt123',role:'agent',actif:1,last:null}
+  ],
+  types:[],svcs:[],fours:[],vehs:[],
+  achats:[],mouvs:[],frais:[],alertes:[],logs:[],
+  nid:{users:4,types:1,svcs:1,fours:1,vehs:1,achats:1,mouvs:1,frais:1,alertes:1,logs:1}
+};
+let CU=null;
+
+function save(){try{localStorage.setItem('vm3',JSON.stringify(DB));}catch(e){}}
+function load(){
+  try{
+    const s=localStorage.getItem('vm3');
+    if(s){const d=JSON.parse(s);if(d.users&&d.users.length>0){DB=Object.assign({},DB,d);}else{const u=DB.users;DB=Object.assign({},DB,d);DB.users=u;}}
+  }catch(e){}
+}
+function nid(t){const id=DB.nid[t]++;save();return id;}
+
+// ══════════════════════════════════════════
+//  STOCK COMPUTED
+// ══════════════════════════════════════════
+// Stock = somme achats - somme mouvements sortants - somme frais
+function computeStock(typeId){
+  const entrees=DB.achats.filter(a=>a.tid==typeId).reduce((s,a)=>s+a.qte,0);
+  const sorties=DB.mouvs.filter(m=>m.tid==typeId&&['Sortie','Affectation','Perte'].includes(m.tm)).reduce((s,m)=>s+m.qte,0);
+  const retours=DB.mouvs.filter(m=>m.tid==typeId&&m.tm==='Retour').reduce((s,m)=>s+m.qte,0);
+  const fraisPaid=DB.frais.filter(f=>f.tid==typeId).reduce((s,f)=>s+f.qte,0);
+  return Math.max(0,entrees-sorties+retours-fraisPaid);
+}
+
+function stockByCategory(cat){
+  return DB.types.filter(t=>t.cat===cat).reduce((s,t)=>s+computeStock(t.id),0);
+}
+
+function typeIdByCategory(cat){
+  // returns first type matching category, or null
+  const t=DB.types.find(x=>x.cat===cat);
+  return t?t.id:null;
+}
+
+// ══════════════════════════════════════════
+//  CLOCK
+// ══════════════════════════════════════════
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clock-time').textContent=now.toLocaleTimeString('fr-FR');
+  document.getElementById('clock-date').textContent=now.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+}
+setInterval(updateClock,1000);
+
+// ══════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════
+document.getElementById('l-p').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+function doLogin(){
+  const lg=document.getElementById('l-u').value.trim();
+  const pw=document.getElementById('l-p').value;
+  const u=DB.users.find(x=>x.lg===lg&&x.pw===pw&&x.actif==1);
+  if(!u){document.getElementById('lerr').style.display='block';return;}
+  document.getElementById('lerr').style.display='none';
+  CU=u;u.last=new Date().toISOString();save();
+  log('Connexion','Utilisateur : '+u.nc);
+  startApp();
+}
+function doLogout(){
+  log('Déconnexion','Utilisateur : '+CU.nc);
+  CU=null;
+  document.getElementById('app').classList.remove('on');
+  document.getElementById('ls').style.display='flex';
+  document.getElementById('l-u').value='';document.getElementById('l-p').value='';
+}
+function startApp(){
+  document.getElementById('ls').style.display='none';
+  document.getElementById('app').classList.add('on');
+  document.getElementById('uname').textContent=CU.nc;
+  document.getElementById('urole').textContent=CU.role;
+  document.getElementById('uav').textContent=CU.nc.charAt(0).toUpperCase();
+  document.querySelectorAll('.adm').forEach(el=>el.classList.toggle('hide',CU.role!=='admin'));
+  updateClock();
+  sp('dashboard',document.querySelector('.nbtn[data-page="dashboard"]'));
+}
+
+// ══════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════
+const titles={dashboard:'Dashboard',stock:'Stock & Achats',mouvements:'Mouvements',
+  eau:'Vignettes Eau — ONEP',elec:'Vignettes Électricité — SNTL',
+  vehicules:'Véhicules',services:'Services',fournisseurs:'Fournisseurs',
+  types:'Types de vignettes',utilisateurs:'Gestion des utilisateurs',
+  alertes:'Alertes de stock',logs:"Journal d'activité"};
+
+function sp(name,btn){
+  if((name==='utilisateurs'||name==='logs')&&CU&&CU.role!=='admin')return;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nbtn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn)btn.classList.add('active');
+  document.getElementById('pttl').textContent=titles[name]||name;
+  rnd(name);
+}
+function rnd(n){
+  const m={dashboard:rdDash,stock:rdStock,mouvements:rdMouv,eau:rdEau,elec:rdElec,
+    vehicules:rdVeh,services:rdSvc,fournisseurs:rdFour,types:rdTypes,
+    utilisateurs:rdUsers,alertes:rdAlertes,logs:rdLogs};
+  if(m[n])m[n]();badges();
+}
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+function fmt(d){if(!d)return'—';return new Date(d).toLocaleDateString('fr-FR');}
+function fmtDT(d){if(!d)return'—';return new Date(d).toLocaleString('fr-FR');}
+function fmtM(v){if(!v&&v!==0)return'—';return Number(v).toLocaleString('fr-FR',{minimumFractionDigits:2})+' MAD';}
+function tn(id){const t=DB.types.find(x=>x.id==id);return t?t.nom:'—';}
+function sn(id){const s=DB.svcs.find(x=>x.id==id);return s?s.nom:'—';}
+function fn(id){const f=DB.fours.find(x=>x.id==id);return f?f.nom:'—';}
+function vn(id){const v=DB.vehs.find(x=>x.id==id);return v?v.immat:'—';}
+function un(id){const u=DB.users.find(x=>x.id==id);return u?u.nc:'Système';}
+
+function emptyR(msg,col=7){return`<tr><td colspan="${col}"><div class="empty"><div class="eic">📭</div><div class="et">Aucun enregistrement</div><div class="ed">${msg||''}</div></div></td></tr>`;}
+
+function mvB(t){const m={Entrée:'bg',Sortie:'br',Affectation:'bb',Retour:'ba',Perte:'bx'};return`<span class="badge ${m[t]||'bx'}">${t}</span>`;}
+function catBadge(c){const m={water:'bw',elec:'be',fuel:'ba',other:'bg'};const l={water:'💧 Eau',elec:'⚡ Élec.',fuel:'⛽ Carburant',other:'Général'};return`<span class="badge ${m[c]||'bg'}">${l[c]||c}</span>`;}
+function roleB(r){const m={admin:'r-admin',manager:'r-manager',agent:'r-agent'};const l={admin:'Admin',manager:'Gestionnaire',agent:'Agent'};return`<span class="${m[r]||'r-agent'}">${l[r]||r}</span>`;}
+
+function sbar(val,max,color){const p=Math.min(100,Math.round(((val||0)/Math.max(max,1))*100));return`<span class="sb"><span class="sf" style="width:${p}%;background:${color||'var(--green)'}"></span></span>`;}
+
+function stockCardColor(cat){return{water:'var(--water)',elec:'var(--elec)',fuel:'var(--amber)',other:'var(--green)'}[cat]||'var(--green)';}
+
+function log(action,details){DB.logs.unshift({id:nid('logs'),dt:new Date().toISOString(),uid:CU?CU.id:0,action,details});if(DB.logs.length>500)DB.logs=DB.logs.slice(0,500);save();}
+function toast(msg,type='ok'){const t=document.getElementById('toast');t.className=type;t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200);}
+
+// ══════════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════════
+function om(id){
+  pops();
+  document.querySelectorAll(`#${id} input[type=date]`).forEach(i=>{if(!i.value)i.value=new Date().toISOString().split('T')[0];});
+  document.getElementById(id).classList.add('open');
+}
+function cm(id){
+  document.getElementById(id).classList.remove('open');
+  document.querySelectorAll(`#${id} input:not([type=date]):not([type=hidden]),#${id} textarea`).forEach(el=>el.value='');
+  const eid=document.getElementById('u-eid');if(eid)eid.value='';
+  const umt=document.getElementById('um-title');if(umt)umt.textContent='Ajouter un utilisateur';
+  // clear stock info labels
+  ['pe-info','el-info'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='';});
+}
+function pops(){
+  const tOpts=DB.types.map(t=>`<option value="${t.id}">${t.nom}</option>`).join('');
+  const sOpts='<option value="">-- Aucun --</option>'+DB.svcs.map(s=>`<option value="${s.id}">${s.nom}</option>`).join('');
+  const fOpts=DB.fours.map(f=>`<option value="${f.id}">${f.nom}</option>`).join('');
+  const vOpts='<option value="">-- Aucun --</option>'+DB.vehs.map(v=>`<option value="${v.id}">${v.immat}</option>`).join('');
+  const waterOpts=DB.types.filter(t=>t.cat==='water').map(t=>`<option value="${t.id}">${t.nom}</option>`).join('');
+  const elecOpts=DB.types.filter(t=>t.cat==='elec').map(t=>`<option value="${t.id}">${t.nom}</option>`).join('');
+  ['a-type','mv-type','al-type'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=tOpts||'<option value="">Aucun type</option>';});
+  ['mv-svc','v-svc','pe-svc','el-svc'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=sOpts;});
+  const af=document.getElementById('a-four');if(af)af.innerHTML=fOpts||'<option value="">Aucun fournisseur</option>';
+  const mv=document.getElementById('mv-veh');if(mv)mv.innerHTML=vOpts;
+  const fat=document.getElementById('fa-type');if(fat)fat.innerHTML='<option value="">Tous les types</option>'+tOpts;
+  // water/elec type hidden selects
+  const pe=document.getElementById('pe-type-hidden');if(pe)pe.innerHTML=waterOpts;
+  const el=document.getElementById('el-type-hidden');if(el)el.innerHTML=elecOpts;
+}
+
+function updateStockInfo(cat,qte){
+  const types=DB.types.filter(t=>t.cat===cat);
+  const totalStock=types.reduce((s,t)=>s+computeStock(t.id),0);
+  const infoId=cat==='eau'?'pe-info':'el-info';
+  const el=document.getElementById(infoId);
+  if(el){
+    const q=parseInt(qte)||0;
+    const restant=totalStock-q;
+    el.textContent=`Stock disponible : ${totalStock} vignette${totalStock!==1?'s':''} → après déduction : ${restant} vignette${restant!==1?'s':''}`;
+    el.style.color=restant<0?'var(--red)':'var(--muted)';
+  }
+}
+
+// ══════════════════════════════════════════
+//  SAVES
+// ══════════════════════════════════════════
+function saveType(){
+  const nom=document.getElementById('tp-nom').value.trim();if(!nom)return toast('Nom obligatoire','err');
+  DB.types.push({id:nid('types'),nom,cat:document.getElementById('tp-cat').value,desc:document.getElementById('tp-desc').value});
+  save();log('Ajout type vignette',nom);cm('m-type');rnd('types');toast('Type ajouté ✓');
+}
+function saveSvc(){
+  const nom=document.getElementById('sv-nom').value.trim();if(!nom)return toast('Nom obligatoire','err');
+  DB.svcs.push({id:nid('svcs'),nom,desc:document.getElementById('sv-desc').value});
+  save();log('Ajout service',nom);cm('m-svc');rnd('services');toast('Service ajouté ✓');
+}
+function saveFour(){
+  const nom=document.getElementById('f-nom').value.trim();if(!nom)return toast('Nom obligatoire','err');
+  DB.fours.push({id:nid('fours'),nom,cont:document.getElementById('f-cont').value,tel:document.getElementById('f-tel').value,email:document.getElementById('f-email').value});
+  save();log('Ajout fournisseur',nom);cm('m-four');rnd('fournisseurs');toast('Fournisseur ajouté ✓');
+}
+function saveVeh(){
+  const immat=document.getElementById('v-immat').value.trim();if(!immat)return toast('Immatriculation obligatoire','err');
+  DB.vehs.push({id:nid('vehs'),immat,marque:document.getElementById('v-marque').value,modele:document.getElementById('v-modele').value,carb:document.getElementById('v-carb').value,sid:document.getElementById('v-svc').value});
+  save();log('Ajout véhicule',immat);cm('m-veh');rnd('vehicules');toast('Véhicule ajouté ✓');
+}
+function saveAchat(){
+  const tid=document.getElementById('a-type').value;const fid=document.getElementById('a-four').value;
+  const qte=parseInt(document.getElementById('a-qte').value);const date=document.getElementById('a-date').value;
+  if(!tid||!fid||!qte||!date)return toast('Champs obligatoires manquants','err');
+  const lot=document.getElementById('a-lot').value;
+  DB.achats.unshift({id:nid('achats'),date,tid,fid,qte,mont:parseFloat(document.getElementById('a-mont').value)||0,lot,uid:CU.id,at:new Date().toISOString()});
+  chkAl();save();log('Achat enregistré',tn(tid)+' ×'+qte+' (stock calculé automatiquement)');
+  cm('m-achat');rnd('stock');toast('Achat enregistré — stock mis à jour ✓');
+}
+function saveMouv(){
+  const tid=document.getElementById('mv-type').value;const tm=document.getElementById('mv-tm').value;
+  const qte=parseInt(document.getElementById('mv-qte').value);const date=document.getElementById('mv-date').value;
+  if(!tid||!qte||!date)return toast('Champs obligatoires manquants','err');
+  const currentStock=computeStock(tid);
+  const isSortie=['Sortie','Affectation','Perte'].includes(tm);
+  if(isSortie&&currentStock<qte)return toast('Stock insuffisant ('+currentStock+' disponibles)','err');
+  const reliquat=isSortie?currentStock-qte:currentStock+qte;
+  DB.mouvs.unshift({id:nid('mouvs'),date,tm,tid,qte,vid:document.getElementById('mv-veh').value||null,sid:document.getElementById('mv-svc').value||null,just:document.getElementById('mv-just').value,rel:reliquat,uid:CU.id,at:new Date().toISOString()});
+  chkAl();save();log('Mouvement '+tm,tn(tid)+' ×'+qte+' → reliquat:'+reliquat);
+  cm('m-mouv');rnd('mouvements');toast('Mouvement enregistré ✓');
+}
+function saveFrais(cat){
+  const prefix=cat==='eau'?'pe':'el';
+  const date=document.getElementById(prefix+'-date').value;
+  const num=document.getElementById(prefix+'-num').value.trim();
+  const qte=parseInt(document.getElementById(prefix+'-qte').value);
+  const mont=parseFloat(document.getElementById(prefix+'-mont').value);
+  if(!date||!num||!qte||!mont)return toast('Champs obligatoires manquants','err');
+  // Find type(s) with matching category
+  const types=DB.types.filter(t=>t.cat===cat);
+  if(!types.length)return toast('Aucun type de vignette '+( cat==='eau'?'eau (ONEP)':'électricité (SNTL)')+' configuré. Créez-en un d\'abord.','err');
+  const totalStock=types.reduce((s,t)=>s+computeStock(t.id),0);
+  if(totalStock<qte)return toast('Stock insuffisant : '+totalStock+' vignette'+(totalStock!==1?'s':'')+' disponible'+(totalStock!==1?'s':''),'err');
+  // Deduct from first available type with stock
+  let remaining=qte;
+  for(const t of types){
+    if(remaining<=0)break;
+    const avail=computeStock(t.id);
+    if(avail<=0)continue;
+    const used=Math.min(remaining,avail);
+    remaining-=used;
+  }
+  // Get the primary type id for this category
+  const primaryType=types[0].id;
+  DB.frais.unshift({
+    id:nid('frais'),date,cat,num,des:document.getElementById(prefix+'-des').value,
+    qte,mont,tid:primaryType,sid:document.getElementById(prefix+'-svc').value||null,
+    uid:CU.id,at:new Date().toISOString()
+  });
+  chkAl();save();
+  log('Paiement '+(cat==='eau'?'eau ONEP':'élec SNTL'),num+' — '+qte+' vignette(s) — '+fmtM(mont));
+  cm('m-frais-'+cat);
+  rnd(cat);toast('Paiement enregistré ✓ — '+qte+' vignette'+(qte!==1?'s':'')+' déduites du stock','ok');
+}
+function saveUser(){
+  const eid=document.getElementById('u-eid').value;
+  const nc=document.getElementById('u-nc').value.trim();const lg=document.getElementById('u-lg').value.trim();
+  const pw=document.getElementById('u-pw').value;const role=document.getElementById('u-rl').value;
+  const actif=parseInt(document.getElementById('u-ac').value);
+  if(!nc||!lg)return toast('Nom et identifiant obligatoires','err');
+  if(eid){
+    const u=DB.users.find(x=>x.id==eid);
+    if(u){u.nc=nc;u.lg=lg;if(pw)u.pw=pw;u.role=role;u.actif=actif;}
+    log('Modification utilisateur',nc);toast('Utilisateur modifié ✓');
+  }else{
+    if(!pw)return toast('Mot de passe obligatoire','err');
+    if(DB.users.find(x=>x.lg===lg))return toast('Identifiant déjà utilisé','err');
+    DB.users.push({id:nid('users'),nc,lg,pw,role,actif,last:null});
+    log('Création utilisateur',nc);toast('Utilisateur créé ✓');
+  }
+  save();cm('m-user');rnd('utilisateurs');
+}
+function saveAlerte(){
+  const tid=document.getElementById('al-type').value;const seuil=parseInt(document.getElementById('al-seuil').value);
+  if(!tid||!seuil)return toast('Champs obligatoires manquants','err');
+  const ex=DB.alertes.find(a=>a.tid==tid);
+  if(ex)ex.seuil=seuil;else DB.alertes.push({id:nid('alertes'),tid,seuil,statut:'Actif',da:null});
+  chkAl();save();log('Config alerte',tn(tid)+' seuil:'+seuil);cm('m-alerte');rnd('alertes');toast('Alerte configurée ✓');
+}
+
+// ══════════════════════════════════════════
+//  EDIT USER
+// ══════════════════════════════════════════
+function editUser(id){
+  const u=DB.users.find(x=>x.id==id);if(!u)return;
+  document.getElementById('u-eid').value=u.id;document.getElementById('u-nc').value=u.nc;
+  document.getElementById('u-lg').value=u.lg;document.getElementById('u-pw').value='';
+  document.getElementById('u-rl').value=u.role;document.getElementById('u-ac').value=u.actif;
+  document.getElementById('um-title').textContent='Modifier utilisateur';
+  om('m-user');
+}
+
+// ══════════════════════════════════════════
+//  DELETE
+// ══════════════════════════════════════════
+function del(table,id){
+  if(!confirm('Supprimer cet enregistrement ?'))return;
+  if(table==='users'&&id==CU.id)return toast('Impossible de supprimer votre propre compte','err');
+  DB[table]=DB[table].filter(x=>x.id!=id);
+  save();log('Suppression',table+' #'+id);
+  const active=document.querySelector('.nbtn.active');
+  rnd(active?active.dataset.page:'dashboard');toast('Supprimé ✓');
+}
+
+// ══════════════════════════════════════════
+//  ALERTES CHECK
+// ══════════════════════════════════════════
+function chkAl(){
+  DB.alertes.forEach(a=>{
+    const d=computeStock(a.tid);
+    if(d<=a.seuil&&a.statut!=='Déclenché'){a.statut='Déclenché';a.da=new Date().toISOString();}
+    else if(d>a.seuil){a.statut='Actif';a.da=null;}
+  });save();
+}
+
+// ══════════════════════════════════════════
+//  FILTER
+// ══════════════════════════════════════════
+function ft(tbody,search,attr,val){
+  document.querySelectorAll('#'+tbody+' tr[data-s]').forEach(r=>{
+    const ms=!search||r.dataset.s.toLowerCase().includes(search.toLowerCase());
+    const ma=!attr||!val||(r.dataset[attr]||'')==val;
+    r.style.display=ms&&ma?'':'none';
+  });
+}
+
+// ══════════════════════════════════════════
+//  BADGES
+// ══════════════════════════════════════════
+function badges(){
+  const totalStock=DB.types.reduce((s,t)=>s+computeStock(t.id),0);
+  const waterStock=stockByCategory('water');
+  const elecStock=stockByCategory('elec');
+  const map={'nb-s':DB.achats.length,'nb-m':DB.mouvs.length,'nb-v':DB.vehs.length,'nb-sv':DB.svcs.length,'nb-f':DB.fours.length,'nb-t':DB.types.length,'nb-u':DB.users.length,'nb-eau':waterStock,'nb-elec':elecStock};
+  Object.entries(map).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.textContent=v;});
+}
+
+// ══════════════════════════════════════════
+//  STOCK CARDS BUILDER
+// ══════════════════════════════════════════
+function buildStockCards(containerId){
+  const container=document.getElementById(containerId);if(!container)return;
+  if(!DB.types.length){container.innerHTML=`<div class="empty" style="grid-column:1/-1"><div class="eic">📦</div><div class="et">Aucun type de vignette</div><div class="ed">Créez des types dans le menu Référentiels.</div></div>`;return;}
+  const maxStock=Math.max(...DB.types.map(t=>computeStock(t.id)),1);
+  container.innerHTML=DB.types.map(t=>{
+    const stock=computeStock(t.id);
+    const color=stockCardColor(t.cat);
+    const pct=Math.min(100,Math.round((stock/maxStock)*100));
+    const alerteActive=DB.alertes.find(a=>a.tid==t.id&&a.statut==='Déclenché');
+    return`<div class="stock-card ${t.cat||'other'}">
+      ${alerteActive?'<div style="position:absolute;top:8px;right:8px;font-size:14px" title="Alerte stock déclenchée">⚠️</div>':''}
+      <div class="sc-type">${t.nom}</div>
+      <div class="sc-val" style="color:${color}">${stock.toLocaleString()}</div>
+      <div class="sc-label">${catBadge(t.cat||'other')}</div>
+      <div class="sc-bar"><div class="sc-fill" style="width:${pct}%;background:${color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  RENDERS
+// ══════════════════════════════════════════
+function rdDash(){
+  const totalStock=DB.types.reduce((s,t)=>s+computeStock(t.id),0);
+  const waterStock=stockByCategory('water');
+  const elecStock=stockByCategory('elec');
+  const alAct=DB.alertes.filter(a=>a.statut==='Déclenché').length;
+  document.getElementById('k-total').textContent=totalStock.toLocaleString();
+  document.getElementById('k-types').textContent=DB.types.length+' types';
+  document.getElementById('k-eau').textContent=waterStock.toLocaleString();
+  document.getElementById('k-elec').textContent=elecStock.toLocaleString();
+  document.getElementById('k-al').textContent=alAct;
+  buildStockCards('dash-stock-cards');
+  // derniers mouvements
+  document.getElementById('d-mouv').innerHTML=DB.mouvs.slice(0,6).length
+    ?DB.mouvs.slice(0,6).map(m=>`<tr><td class="mono">${fmt(m.date)}</td><td>${tn(m.tid)}</td><td><strong>${m.qte}</strong></td><td>${mvB(m.tm)}</td></tr>`).join('')
+    :emptyR('Aucun mouvement',4);
+  // derniers paiements eau/elec
+  document.getElementById('d-frais').innerHTML=DB.frais.slice(0,6).length
+    ?DB.frais.slice(0,6).map(f=>`<tr><td class="mono">${fmt(f.date)}</td><td class="mono">${f.num}</td><td class="mono">${fmtM(f.mont)}</td><td>${f.cat==='eau'?'<span class="badge bw">💧 Eau</span>':'<span class="badge be">⚡ Élec.</span>'}</td></tr>`).join('')
+    :emptyR('Aucun paiement enregistré',4);
+}
+
+function rdStock(){
+  buildStockCards('stock-cards-live');
+  const fat=document.getElementById('fa-type');
+  if(fat)fat.innerHTML='<option value="">Tous les types</option>'+DB.types.map(t=>`<option value="${t.id}">${t.nom}</option>`).join('');
+  document.getElementById('t-achats').innerHTML=DB.achats.length
+    ?DB.achats.map(a=>`<tr data-s="${tn(a.tid)} ${fn(a.fid)} ${a.lot||''}" data-tid="${a.tid}">
+      <td class="mono">${fmt(a.date)}</td>
+      <td><strong>${tn(a.tid)}</strong> ${catBadge(DB.types.find(t=>t.id==a.tid)?.cat||'other')}</td>
+      <td>${fn(a.fid)}</td>
+      <td><strong>${a.qte.toLocaleString()}</strong></td>
+      <td class="mono">${fmtM(a.mont)}</td>
+      <td class="mono tm">${a.lot||'—'}</td>
+      <td class="tm">${un(a.uid)}</td>
+      <td><button class="btn btn-d" onclick="del('achats',${a.id})">×</button></td>
+    </tr>`).join('')
+    :emptyR('Aucun achat. Cliquez sur "+ Nouvel achat" pour commencer.',8);
+}
+
+function rdMouv(){
+  document.getElementById('t-mouvements').innerHTML=DB.mouvs.length
+    ?DB.mouvs.map(m=>`<tr data-s="${tn(m.tid)} ${m.tm} ${m.just||''}" data-tm="${m.tm}">
+      <td class="mono">${fmt(m.date)}</td>
+      <td>${mvB(m.tm)}</td>
+      <td>${tn(m.tid)}</td>
+      <td><strong>${m.qte}</strong></td>
+      <td class="tm">${m.vid?vn(m.vid):'—'}</td>
+      <td class="tm">${m.sid?sn(m.sid):'—'}</td>
+      <td class="mono">${m.rel!==undefined?m.rel.toLocaleString():'—'}</td>
+      <td><button class="btn btn-d" onclick="del('mouvs',${m.id})">×</button></td>
+    </tr>`).join('')
+    :emptyR('Aucun mouvement.',8);
+}
+
+function rdEau(){
+  const types=DB.types.filter(t=>t.cat==='water');
+  const stock=types.reduce((s,t)=>s+computeStock(t.id),0);
+  const pays=DB.frais.filter(f=>f.cat==='eau');
+  const totalMont=pays.reduce((s,f)=>s+(f.mont||0),0);
+  document.getElementById('eau-stock').textContent=stock.toLocaleString();
+  document.getElementById('eau-total-pay').textContent=pays.length;
+  document.getElementById('eau-total-mont').textContent=totalMont>0?fmtM(totalMont):'—';
+  document.getElementById('t-eau').innerHTML=pays.length
+    ?pays.map(f=>`<tr data-s="${f.num} ${f.des||''}">
+      <td class="mono">${fmt(f.date)}</td>
+      <td class="mono"><strong>${f.num}</strong></td>
+      <td class="tm">${f.des||'—'}</td>
+      <td><span class="badge bw">${f.qte} vignette${f.qte!==1?'s':''}</span></td>
+      <td class="mono">${fmtM(f.mont)}</td>
+      <td class="tm">${f.sid?sn(f.sid):'—'}</td>
+      <td class="tm">${un(f.uid)}</td>
+      <td><button class="btn btn-d" onclick="del('frais',${f.id})">×</button></td>
+    </tr>`).join('')
+    :emptyR('Aucun paiement eau enregistré.',8);
+}
+
+function rdElec(){
+  const types=DB.types.filter(t=>t.cat==='elec');
+  const stock=types.reduce((s,t)=>s+computeStock(t.id),0);
+  const pays=DB.frais.filter(f=>f.cat==='elec');
+  const totalMont=pays.reduce((s,f)=>s+(f.mont||0),0);
+  document.getElementById('elec-stock').textContent=stock.toLocaleString();
+  document.getElementById('elec-total-pay').textContent=pays.length;
+  document.getElementById('elec-total-mont').textContent=totalMont>0?fmtM(totalMont):'—';
+  document.getElementById('t-elec').innerHTML=pays.length
+    ?pays.map(f=>`<tr data-s="${f.num} ${f.des||''}">
+      <td class="mono">${fmt(f.date)}</td>
+      <td class="mono"><strong>${f.num}</strong></td>
+      <td class="tm">${f.des||'—'}</td>
+      <td><span class="badge be">${f.qte} vignette${f.qte!==1?'s':''}</span></td>
+      <td class="mono">${fmtM(f.mont)}</td>
+      <td class="tm">${f.sid?sn(f.sid):'—'}</td>
+      <td class="tm">${un(f.uid)}</td>
+      <td><button class="btn btn-d" onclick="del('frais',${f.id})">×</button></td>
+    </tr>`).join('')
+    :emptyR('Aucun paiement électricité enregistré.',8);
+}
+
+function rdVeh(){
+  document.getElementById('t-veh').innerHTML=DB.vehs.length
+    ?DB.vehs.map(v=>`<tr data-s="${v.immat} ${v.marque||''} ${v.modele||''}">
+      <td><strong class="mono">${v.immat}</strong></td>
+      <td>${v.marque||'—'}</td><td>${v.modele||'—'}</td>
+      <td>${v.carb?`<span class="badge bb">${v.carb}</span>`:'—'}</td>
+      <td>${v.sid?sn(v.sid):'—'}</td>
+      <td><button class="btn btn-d" onclick="del('vehs',${v.id})">×</button></td>
+    </tr>`).join('')
+    :emptyR('Aucun véhicule.',6);
+}
+
+function rdSvc(){
+  document.getElementById('t-svc').innerHTML=DB.svcs.length
+    ?DB.svcs.map(s=>{const n=DB.vehs.filter(v=>v.sid==s.id).length;return`<tr>
+      <td><strong>${s.nom}</strong></td>
+      <td class="tm">${s.desc||'—'}</td>
+      <td><span class="badge bb">${n} véhicule${n!==1?'s':''}</span></td>
+      <td><button class="btn btn-d" onclick="del('svcs',${s.id})">×</button></td>
+    </tr>`;}).join('')
+    :emptyR('Aucun service.',4);
+}
+
+function rdFour(){
+  document.getElementById('t-four').innerHTML=DB.fours.length
+    ?DB.fours.map(f=>`<tr>
+      <td><strong>${f.nom}</strong></td>
+      <td>${f.cont||'—'}</td>
+      <td class="mono">${f.tel||'—'}</td>
+      <td>${f.email?`<a href="mailto:${f.email}" style="color:var(--green)">${f.email}</a>`:'—'}</td>
+      <td><button class="btn btn-d" onclick="del('fours',${f.id})">×</button></td>
+    </tr>`).join('')
+    :emptyR('Aucun fournisseur.',5);
+}
+
+function rdTypes(){
+  document.getElementById('t-types').innerHTML=DB.types.length
+    ?DB.types.map(t=>{const stock=computeStock(t.id);return`<tr>
+      <td><strong>${t.nom}</strong></td>
+      <td>${catBadge(t.cat||'other')}</td>
+      <td class="tm">${t.desc||'—'}</td>
+      <td><span class="badge ${stock>0?'bg':'br'}">${stock.toLocaleString()} unités</span></td>
+      <td><button class="btn btn-d" onclick="del('types',${t.id})">×</button></td>
+    </tr>`;}).join('')
+    :emptyR('Aucun type de vignette.',5);
+}
+
+function rdUsers(){
+  document.getElementById('t-users').innerHTML=DB.users.length
+    ?DB.users.map(u=>`<tr>
+      <td><strong>${u.nc}</strong></td>
+      <td class="mono">${u.lg}</td>
+      <td>${roleB(u.role)}</td>
+      <td><span class="badge ${u.actif?'bg':'br'}">${u.actif?'Actif':'Inactif'}</span></td>
+      <td class="mono tm">${fmt(u.last)}</td>
+      <td style="display:flex;gap:5px">
+        <button class="btn btn-sm" onclick="editUser(${u.id})">✏</button>
+        ${u.id!==CU.id?`<button class="btn btn-d" onclick="del('users',${u.id})">×</button>`:''}
+      </td>
+    </tr>`).join('')
+    :emptyR('Aucun utilisateur.',6);
+}
+
+function rdAlertes(){
+  chkAl();
+  document.getElementById('t-alertes').innerHTML=DB.alertes.length
+    ?DB.alertes.map(a=>{const d=computeStock(a.tid);const trig=d<=a.seuil;return`<tr>
+      <td><strong>${tn(a.tid)}</strong></td>
+      <td class="mono">${a.seuil}</td>
+      <td class="mono">${d.toLocaleString()}</td>
+      <td><span class="badge ${trig?'br':'bg'}">${trig?'⚠ Déclenché':'OK'}</span></td>
+      <td class="mono tm">${a.da?fmt(a.da):'—'}</td>
+      <td><button class="btn btn-d" onclick="del('alertes',${a.id})">×</button></td>
+    </tr>`;}).join('')
+    :emptyR('Aucune alerte configurée.',6);
+}
+
+function rdLogs(){
+  document.getElementById('t-logs').innerHTML=DB.logs.length
+    ?DB.logs.map(l=>`<tr data-s="${l.action} ${l.details||''}">
+      <td class="mono tm">${fmtDT(l.dt)}</td>
+      <td>${un(l.uid)}</td>
+      <td><span class="badge bb">${l.action}</span></td>
+      <td class="tm">${l.details||'—'}</td>
+    </tr>`).join('')
+    :emptyR('Aucune activité.',4);
+}
+
+function clearLogs(){if(!confirm('Vider le journal ?'))return;DB.logs=[];save();rdLogs();toast('Journal vidé ✓');}
+
+function exportData(){
+  const b=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(b);const a=document.createElement('a');
+  a.href=url;a.download='vignettes-'+new Date().toISOString().split('T')[0]+'.json';
+  a.click();URL.revokeObjectURL(url);toast('Export téléchargé ✓','info');
+}
+
+// ══════════════════════════════════════
+// MOUVEMENT — calcul auto montant & service
+// ══════════════════════════════════════
+function calcMontantMouv(){
+  const tid=document.getElementById('mv-type').value;
+  const qte=parseFloat(document.getElementById('mv-qte').value)||0;
+  const hint=document.getElementById('mv-mont-hint');
+  const detail=document.getElementById('mv-calc-detail');
+  if(!tid||qte<=0){
+    hint.style.display='none';detail.style.display='none';
+    return;
+  }
+  // Dernier achat avec prix unitaire pour ce type
+  const last=DB.achats
+    .filter(a=>a.tid==tid&&(a.prix||0)>0)
+    .sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+  if(!last){hint.style.display='none';detail.style.display='none';return;}
+  const montant=(qte*last.prix).toFixed(2);
+  document.getElementById('mv-mont').value=montant;
+  hint.style.display='inline';
+  detail.style.display='block';
+  detail.innerHTML=`${qte} × ${Number(last.prix).toLocaleString('fr-FR',{minimumFractionDigits:2})} MAD (prix unitaire — achat du ${fmt(last.date)}) = <strong>${Number(montant).toLocaleString('fr-FR',{minimumFractionDigits:2})} MAD</strong>`;
+}
+
+function autoSvcFromVeh(){
+  const vid=document.getElementById('mv-veh').value;
+  if(!vid)return;
+  const v=DB.vehs.find(x=>x.id==vid);
+  if(v?.sid){const sel=document.getElementById('mv-svc');if(sel)sel.value=v.sid;}
+}
+
+// ══════════════════════════════════════
+// IMPORT JSON
+// ══════════════════════════════════════
+function importJSON(e){
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=function(ev){
+    try{
+      const d=JSON.parse(ev.target.result);
+      const req=['users','types','svcs','fours','vehs','stock','achats','mouvs','frais','alertes','logs'];
+      const miss=req.filter(k=>!(k in d));
+      if(miss.length>3)return toast('Fichier invalide ou incompatible','err');
+      const msg=`Importer ce fichier remplacera toutes les données actuelles.\n\nContenu détecté :\n• ${d.users?.length||0} utilisateurs\n• ${d.vehs?.length||0} véhicules\n• ${d.achats?.length||0} achats\n• ${d.mouvs?.length||0} mouvements\n• ${d.frais?.length||0} paiements frais\n\nContinuer ?`;
+      if(!confirm(msg))return;
+      const prev=DB.users;
+      DB=Object.assign({},DB,d);
+      if(!d.users||d.users.length===0)DB.users=prev;
+      save();
+      log('Import JSON','Restauration : '+file.name);
+      const act=document.querySelector('.nbtn.active');rnd(act?act.dataset.page:'dashboard');
+      toast('Données restaurées depuis '+file.name+' ✓');
+      e.target.value='';
+    }catch(err){toast('Erreur JSON : '+err.message,'err');}
+  };
+  r.readAsText(file,'UTF-8');
+}
+
+// ══════════════════════════════════════
+// SUPABASE SYNC
+// ══════════════════════════════════════
+const SC={url:'',key:'',table:'vignette_data',row:'main'};
+let _supaOn=false,_supaTimer=null;
+
+function supaH(){return{'Content-Type':'application/json','apikey':SC.key,'Authorization':'Bearer '+SC.key,'Prefer':'return=minimal'};}
+function supaOn(){return _supaOn&&SC.url&&SC.key;}
+
+function syncPill(msg,type){
+  const el=document.getElementById('sync-pill');if(!el)return;
+  const c={ok:'background:var(--green-l);color:var(--green);border:1px solid rgba(26,92,46,.2)',
+    err:'background:var(--red-l);color:var(--red);border:1px solid rgba(196,70,10,.2)',
+    sync:'background:var(--blue-l);color:var(--blue);border:1px solid rgba(30,58,138,.2)',
+    warn:'background:var(--amber-l);color:var(--amber);border:1px solid rgba(146,64,14,.2)'};
+  el.style.cssText=(c[type]||c.ok)+';display:block;font-size:11px;padding:4px 10px;border-radius:6px;font-weight:500;font-family:var(--mono)';
+  el.textContent=msg;
+}
+
+async function supaPush(){
+  if(!supaOn())return;
+  try{
+    syncPill('↑ sync…','sync');
+    const p={id:SC.row,data:JSON.stringify(DB),updated_at:new Date().toISOString()};
+    const url=SC.url+'/rest/v1/'+SC.table+'?id=eq.'+SC.row;
+    const r=await fetch(url,{method:'PATCH',headers:supaH(),body:JSON.stringify(p)});
+    if(r.status===404||r.status===0){await fetch(SC.url+'/rest/v1/'+SC.table,{method:'POST',headers:supaH(),body:JSON.stringify(p)});}
+    syncPill('✓ synchronisé','ok');
+  }catch(err){syncPill('⚠ sync échouée','err');}
+}
+
+async function supaPull(){
+  if(!supaOn())return false;
+  try{
+    syncPill('↓ chargement…','sync');
+    const r=await fetch(SC.url+'/rest/v1/'+SC.table+'?id=eq.'+SC.row,{headers:supaH()});
+    if(!r.ok)throw new Error(r.status);
+    const rows=await r.json();
+    if(!rows||rows.length===0){syncPill('vide','warn');return false;}
+    const remote=JSON.parse(rows[0].data);
+    if(!remote?.users)throw new Error('données invalides');
+    DB=Object.assign({},DB,remote);save();
+    syncPill('✓ données chargées','ok');return true;
+  }catch(err){syncPill('⚠ erreur','err');return false;}
+}
+
+// Override save to auto-push
+function save(){
+  try{localStorage.setItem('vm3',JSON.stringify(DB));}catch(e){}
+  if(supaOn()){clearTimeout(_supaTimer);_supaTimer=setTimeout(supaPush,1500);}
+}
+
+function openSupaConfig(){
+  document.getElementById('supa-url').value=SC.url||'';
+  document.getElementById('supa-key').value=SC.key||'';
+  document.getElementById('supa-status').textContent='';
+  document.getElementById('m-supa').classList.add('open');
+}
+
+async function saveSupaConfig(){
+  const url=document.getElementById('supa-url').value.trim().replace(/\/$/,'');
+  const key=document.getElementById('supa-key').value.trim();
+  const st=document.getElementById('supa-status');
+  if(!url||!key){st.textContent='⚠ URL et clé obligatoires';st.style.color='var(--red)';return;}
+  st.textContent='Test…';st.style.color='var(--blue)';
+  SC.url=url;SC.key=key;
+  try{localStorage.setItem('vmSC',JSON.stringify({url,key}));}catch(e){}
+  try{
+    const r=await fetch(url+'/rest/v1/'+SC.table+'?limit=1',{headers:supaH()});
+    if(r.status===404){st.innerHTML='⚠ Table introuvable. Créez-la :<br><code style="font-size:10px;background:var(--surface2);padding:3px 6px;border-radius:4px">CREATE TABLE vignette_data (id TEXT PRIMARY KEY, data TEXT, updated_at TIMESTAMPTZ);</code>';st.style.color='var(--amber)';return;}
+    if(!r.ok)throw new Error(r.status);
+    _supaOn=true;
+    st.textContent='✓ Connexion réussie !';st.style.color='var(--green)';
+    const pulled=await supaPull();
+    if(pulled){const act=document.querySelector('.nbtn.active');rnd(act?act.dataset.page:'dashboard');}
+    setTimeout(()=>cm('m-supa'),1200);
+  }catch(err){st.textContent='✗ '+err.message;st.style.color='var(--red)';_supaOn=false;}
+}
+
+async function manualSync(){
+  if(!supaOn())return openSupaConfig();
+  const pulled=await supaPull();
+  if(pulled){const act=document.querySelector('.nbtn.active');rnd(act?act.dataset.page:'dashboard');}
+}
+
+function loadSupaConfig(){
+  try{
+    const c=JSON.parse(localStorage.getItem('vmSC'));
+    if(c?.url&&c?.key){SC.url=c.url;SC.key=c.key;_supaOn=true;
+      supaPull().then(p=>{if(p){const act=document.querySelector('.nbtn.active');rnd(act?act.dataset.page:'dashboard');}});
+    }
+  }catch(e){}
+}
+
+// ══ INIT ══
+load();
+loadSupaConfig();
+</script>
+</body>
+</html>
